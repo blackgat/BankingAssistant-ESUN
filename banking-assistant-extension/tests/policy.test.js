@@ -203,3 +203,45 @@ test("matchesDisplayName handles patterns, last5, and masked prefixes", () => {
   assert.equal(matchesDisplayName("張*67890", "張*"), true);
   assert.equal(matchesDisplayName("張*67890", "李*"), false);
 });
+
+// --- bankAlias (轉入對象別名) ------------------------------------------------
+
+const aliasConfig = {
+  ...config,
+  destinationPayees: config.destinationPayees.map((p) =>
+    p.id === okJob.destinationPayeeId ? { ...p, bankAlias: "年金防癌醫療壽險保險費" } : p,
+  ),
+};
+const aliasSummary = (destinationAlias) => ({
+  sourceAccountLast5: "12345",
+  destinationPayeeNameMasked: "張*",
+  destinationAccountLast5: "67890",
+  destinationAlias,
+  amount: 3000,
+  currency: "TWD",
+  memoShort: "家用",
+  memoLong: "2026-06 家用",
+  pageState: "verification",
+});
+
+test("verification passes when the configured bankAlias matches 轉入對象別名", () => {
+  const r = evaluateVerificationPolicy(okJob, aliasConfig, aliasSummary("年金防癌醫療壽險保險費"));
+  assert.equal(r.result, "pass");
+  assert.equal(r.checks.find((c) => c.name === "destination_alias_match").pass, true);
+});
+
+test("a shared last5 with the wrong nickname fails on bankAlias", () => {
+  const r = evaluateVerificationPolicy(okJob, aliasConfig, aliasSummary("網賺餘額"));
+  assert.equal(r.result, "fail");
+  assert.equal(r.checks.find((c) => c.name === "destination_alias_match").pass, false);
+});
+
+test("a configured bankAlias that the page does not show fails closed", () => {
+  const r = evaluateVerificationPolicy(okJob, aliasConfig, aliasSummary(undefined));
+  assert.equal(r.result, "fail");
+});
+
+test("no bankAlias configured adds no alias check", () => {
+  const r = evaluateVerificationPolicy(okJob, config, aliasSummary("anything"));
+  assert.equal(r.checks.some((c) => c.name === "destination_alias_match"), false);
+});

@@ -271,6 +271,21 @@ export function evaluateVerificationPolicy(job, config, summary) {
     );
   }
 
+  // Destination nickname must match when one is configured. Last-5 alone
+  // cannot tell apart two accounts that share it; 轉入對象別名 on the confirm
+  // step can. Configured but not observed is a failure, not a skip.
+  const bankAlias = String(payee?.bankAlias || "").trim();
+  if (bankAlias) {
+    const observedAlias = String(summary.destinationAlias || "").trim();
+    checks.push(
+      check(
+        "destination_alias_match",
+        observedAlias === bankAlias,
+        `alias=${observedAlias || "(none)"} expected=${bankAlias}`,
+      ),
+    );
+  }
+
   // Source account last-5 must match if both sides expose it.
   if (src?.accountLast5 && summary.sourceAccountLast5) {
     checks.push(

@@ -56,16 +56,18 @@ function makePayeeRow(p = {}) {
   const label = field("名稱 label", p.label);
   const pattern = field("顯示名稱樣式 displayNamePattern", p.displayNamePattern, { placeholder: "張*67890" });
   const last5 = field("末 5 碼 accountLast5", p.accountLast5, { maxlength: "5", inputmode: "numeric" });
+  const alias = field("網銀別名 bankAlias（選填；末 5 碼與其他帳戶重複時必填）", p.bankAlias, { placeholder: "轉入對象別名，需與網銀完全相同" });
   const perTxn = field("單筆上限 maxAmountPerTxn", p.maxAmountPerTxn ?? 0, { type: "number", min: "0" });
   const perDay = field("單日上限 maxAmountPerDay（選填）", p.maxAmountPerDay ?? "", { type: "number", min: "0" });
   const id = field("id（留空自動產生）", p.id);
   id.label.classList.add("full");
   pattern.label.classList.add("full");
+  alias.label.classList.add("full");
   const rm = document.createElement("button");
   rm.className = "rm";
   rm.textContent = "刪除";
   rm.addEventListener("click", () => row.remove());
-  row.append(label.label, last5.label, pattern.label, perTxn.label, perDay.label, id.label, rm);
+  row.append(label.label, last5.label, pattern.label, alias.label, perTxn.label, perDay.label, id.label, rm);
   row._read = () => {
     const out = {
       id: id.input.value.trim() || slug(label.input.value),
@@ -75,6 +77,7 @@ function makePayeeRow(p = {}) {
       currency: CURRENCY,
       maxAmountPerTxn: Number(perTxn.input.value) || 0,
     };
+    if (alias.input.value.trim()) out.bankAlias = alias.input.value.trim();
     if (perDay.input.value !== "") out.maxAmountPerDay = Number(perDay.input.value);
     return out;
   };

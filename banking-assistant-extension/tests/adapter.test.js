@@ -457,3 +457,52 @@ test("new site: the confirm step is read from its real layout", () => {
   assert.equal(r.value.memoLong, "記號");
   assert.ok(r.confidence >= 0.99, `confidence ${r.confidence}`);
 });
+
+// --- shared last-5 ---------------------------------------------------------
+
+test("new site: two rows sharing a last5 are told apart by bankAlias", async () => {
+  const doc = newSiteForm({
+    rows: ["0530000074646 玉山銀行 年金防癌醫療壽險保險費", "0530000574646 玉山銀行 網賺餘額"].reverse(),
+  });
+  const a = new EsunAdapter({ root: doc, config });
+  const trigger = doc.querySelectorAll("input.combo-input")[1];
+  const ok = await a._pickFromCombo(
+    a.selectors.placeholders.payee,
+    a._rowMatcher({ id: "p", accountLast5: "74646", label: "年金", bankAlias: "年金防癌醫療壽險保險費" }),
+  );
+  assert.equal(ok, true);
+  assert.match(trigger.value, /年金防癌醫療壽險保險費/, "must not take the first row that ends in 74646");
+});
+
+test("new site: a shared last5 with nothing to tell them apart picks nothing", async () => {
+  const doc = newSiteForm({
+    rows: ["0530000074646 玉山銀行 年金防癌醫療壽險保險費", "0530000574646 玉山銀行 網賺餘額"],
+  });
+  const a = new EsunAdapter({ root: doc, config });
+  const trigger = doc.querySelectorAll("input.combo-input")[1];
+  const ok = await a._pickFromCombo(
+    a.selectors.placeholders.payee,
+    a._rowMatcher({ id: "p", accountLast5: "74646", label: "長輩家用" }),
+  );
+  assert.equal(ok, false, "ambiguous rows must fail closed");
+  assert.equal(trigger.value, "", "nothing may be selected");
+  assert.equal(doc.querySelectorAll(".combo-modal").length, 0, "dialog must be closed");
+});
+
+test("new site: the confirm step also yields 轉入對象別名", () => {
+  const doc = loadDom(
+    `<!DOCTYPE html><html><body><input class="combo-input">
+       <div>
+         <div class="txn-data-item"><div class="info-header">轉帳金額</div></div>
+         <div>TWD 14,000</div>
+         <div class="txn-data-item"><div class="info-header">轉入對象別名</div><div>年金防癌醫療壽險保險費</div></div>
+         <div class="txn-data-item"><div class="info-header">轉入對象</div><div>張○欽 808 玉山銀行 0530000074646</div></div>
+         <div class="txn-data-item"><div class="info-header">轉出帳號</div><div>0530000074647 零用金</div></div>
+       </div>
+     </body></html>`,
+    CONFIRM_URL,
+  );
+  const r = new EsunAdapter({ root: doc, config }).readVerificationSummary();
+  assert.equal(r.value.destinationAlias, "年金防癌醫療壽險保險費");
+  assert.equal(r.value.destinationAccountLast5, "74646");
+});

@@ -161,6 +161,8 @@ export const DEFAULT_CONFIG = Object.freeze({
  * @property {string} label
  * @property {string} displayNamePattern
  * @property {string} [accountLast5]
+ * @property {string} [bankAlias] the bank's own nickname for this payee
+ *   (轉入對象別名). Optional; set it when last-5 is shared with another account.
  * @property {"TWD"} currency
  * @property {number} maxAmountPerTxn
  * @property {number} [maxAmountPerDay]
@@ -200,6 +202,7 @@ export const DEFAULT_CONFIG = Object.freeze({
  * @property {string} [sourceAccountLast5]
  * @property {string} destinationPayeeNameMasked
  * @property {string} [destinationAccountLast5]
+ * @property {string} [destinationAlias] 轉入對象別名 as shown on the confirm step
  * @property {number} amount
  * @property {"TWD"} currency
  * @property {string} [memoShort]

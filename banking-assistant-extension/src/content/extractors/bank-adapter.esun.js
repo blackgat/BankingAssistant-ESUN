@@ -527,7 +527,16 @@ export class EsunAdapter extends BaseBankAdapter {
       return false;
     }
 
-    const hit = rows.find((r) => matches(this._textOf(r)));
+    // Fail closed on ambiguity. Last-5 is not unique across a person's
+    // accounts (two designated payees here share 74646), and taking the first
+    // hit would quietly send money to whichever row the bank lists first. A
+    // matcher may narrow the hits (by nickname); if more than one row is still
+    // left, nothing is picked.
+    let hits = rows.filter((r) => matches(this._textOf(r)));
+    if (hits.length > 1 && typeof matches.narrow === "function") {
+      hits = matches.narrow(hits, (r) => this._textOf(r));
+    }
+    const hit = hits.length === 1 ? hits[0] : null;
     if (!hit) {
       // Never leave the dialog open: it covers the form and the next step would
       // fail for an unrelated reason.
@@ -570,12 +579,25 @@ export class EsunAdapter extends BaseBankAdapter {
     const last5 = String(acct?.accountLast5 || "").replace(/\D/g, "");
     const pattern = acct?.displayNamePattern ? new RegExp(acct.displayNamePattern) : null;
     const label = acct?.label || "";
-    return (text) => {
+    const alias = String(acct?.bankAlias || "").trim();
+    const matches = (text) => {
       const digits = text.replace(/\D/g, "");
       if (last5 && digits.endsWith(last5)) return true;
       if (pattern && pattern.test(text)) return true;
+      if (alias && text.includes(alias)) return true;
       return !!label && text.includes(label);
     };
+    // When several rows match (shared last-5), keep only the row carrying the
+    // bank's own nickname for this account: bankAlias first, then label.
+    matches.narrow = (hits, textOf) => {
+      for (const key of [alias, label]) {
+        if (!key) continue;
+        const kept = hits.filter((h) => textOf(h).includes(key));
+        if (kept.length === 1) return kept;
+      }
+      return hits;
+    };
+    return matches;
   }
 
   // --- radios --------------------------------------------------------------
@@ -710,6 +732,9 @@ export class EsunAdapter extends BaseBankAdapter {
       sourceAccountLast5: toLast5(srcVal) || undefined,
       destinationPayeeNameMasked: maskName(payeeName) || payeeName,
       destinationAccountLast5: toLast5(payVal) || undefined,
+      // 轉入對象別名: the nickname the bank itself stores for this payee. No
+      // digits, so it is safe to keep, and unlike last-5 it is unique.
+      destinationAlias: this._confirmValue(L.payeeAlias) || undefined,
       amount: Number.isNaN(amount) ? undefined : amount,
       currency: CURRENCY,
       memoShort: memoSelf || undefined,
